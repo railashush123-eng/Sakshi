@@ -6,6 +6,7 @@
 <meta name="claude:search" content="A 3D rose built entirely from the words I love Aishwarya in about 35 languages, including Hindi, Punjabi, Bengali, English and French. Drag to rotate it, scroll or pinch to zoom into any petal, leaf or the stem and read the words. Petals sway slowly and the rose turns by itself. Also known as a typographic rose, text art rose or creative coding love card.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
+*,*::before,*::after{box-sizing:border-box}
 :root{
   color-scheme:light;
   --bg:#fff3ef;--bg2:#ffd2d8;--ink:#5a1a33;--muted:#8d5566;--dk:0;
@@ -37,13 +38,64 @@ body{
   color:var(--muted);font-size:clamp(.82rem,3.6vw,1rem);line-height:1.4;transition:opacity 1.2s;
 }
 .hint.gone{opacity:0}
+/* The question card is the opening scene; the rose remains ready underneath. */
+#roseView{visibility:hidden;opacity:0;transition:opacity .8s ease,visibility .8s}
+body.show-rose #roseView{visibility:visible;opacity:1}
+.love-gate{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:calc(18px + env(safe-area-inset-top,0px)) calc(18px + env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) calc(18px + env(safe-area-inset-left,0px));overflow:hidden;
+  background:radial-gradient(ellipse at 50% 35%,#fff9f5 0,#ffe6e8 52%,#f8cbd5 100%);color:#6e263e;
+  font-family:Georgia,'Noto Serif',serif;transition:opacity .8s ease,visibility .8s}
+body.show-rose .love-gate{opacity:0;visibility:hidden;pointer-events:none}
+.love-gate:before,.love-gate:after{content:'♡';position:absolute;color:rgba(181,75,105,.12);font-size:clamp(140px,32vw,360px);pointer-events:none}
+.love-gate:before{left:-.12em;top:-.25em;transform:rotate(-18deg)}.love-gate:after{right:-.12em;bottom:-.38em;transform:rotate(16deg)}
+.love-card{position:relative;z-index:1;width:min(100%,510px);padding:clamp(34px,8vw,66px) 24px;text-align:center;
+  border:1px solid rgba(173,75,102,.2);border-radius:30px;background:rgba(255,255,255,.66);
+  box-shadow:0 22px 70px rgba(125,43,70,.12);backdrop-filter:blur(10px)}
+.love-mark{margin:0 0 18px;color:#bc5571;font-size:25px;letter-spacing:.35em}
+.love-card h1{margin:0;font-weight:400;font-size:clamp(2.35rem,8vw,4.25rem);line-height:1.08;letter-spacing:-.04em}
+.love-card p{margin:18px 0 30px;color:#a26475;font-size:clamp(.96rem,3.5vw,1.1rem);font-style:italic}
+.love-actions{display:flex;justify-content:center;align-items:center;gap:18px;min-height:56px}
+.love-btn{min-width:112px;border:0;border-radius:999px;padding:15px 27px;font:600 1rem Georgia,serif;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.love-btn:hover{transform:translateY(-2px)}
+#yesBtn{color:#fff8f5;background:linear-gradient(135deg,#c65370,#a62d58);box-shadow:0 8px 22px rgba(166,45,88,.27)}
+#noBtn{color:#934d61;background:#fff;border:1px solid rgba(173,75,102,.22);box-shadow:0 5px 16px rgba(125,43,70,.1)}
+.tease{height:1.4em;margin:18px 0 0!important;font-size:.88rem!important;color:#b15b74!important;font-style:normal!important}
+@media(max-width:480px){
+  .love-card{width:min(100%,420px);padding:clamp(28px,9vw,42px) 18px;border-radius:24px}
+  .love-card h1{font-size:clamp(2.15rem,10vw,3rem)}
+  .love-card p{margin:15px 0 24px}
+  .love-actions{gap:12px}
+  .love-btn{min-width:104px;padding:14px 21px}
+}
+@media(max-height:520px){.love-card{padding-top:24px;padding-bottom:24px}.love-mark{margin-bottom:10px}.love-card p{margin:10px 0 16px}.tease{margin-top:10px!important}}
+@media(prefers-reduced-motion:reduce){.love-gate,#roseView,.love-btn{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="A 3D rose made of the words I love Aishwarya in many languages. Drag to rotate, scroll or pinch to zoom."></canvas>
-<p class="hint" id="hint">Drag to turn the rose. Scroll or pinch to zoom in and read every petal.</p>
+<main class="love-gate" id="loveGate">
+  <section class="love-card" aria-labelledby="question">
+    <div class="love-mark" aria-hidden="true">✿ &nbsp; ♡ &nbsp; ✿</div>
+    <h1 id="question">Do you Love me?</h1>
+    <p>A tiny question, with a very rosy answer.</p>
+    <div class="love-actions"><button class="love-btn" id="yesBtn" type="button">Yes 💗</button><button class="love-btn" id="noBtn" type="button">No</button></div>
+    <p class="tease" id="tease" aria-live="polite"></p>
+  </section>
+</main>
+<div id="roseView" aria-hidden="true">
+  <canvas id="c" role="img" aria-label="A 3D rose made of the words I love Aishwarya in many languages. Drag to rotate, scroll or pinch to zoom."></canvas>
+  <p class="hint" id="hint">Drag to turn the rose. Scroll or pinch to zoom in and read every petal.</p>
+</div>
 <script>
 (function(){
+var roseView=document.getElementById('roseView'),yesBtn=document.getElementById('yesBtn'),noBtn=document.getElementById('noBtn'),tease=document.getElementById('tease');
+yesBtn.addEventListener('click',function(){document.body.classList.add('show-rose');roseView.setAttribute('aria-hidden','false');});
+var quips=['Nice try! 💨','Too slow, cutie 🌸','The rose says… try again 💕','Nope, it has places to be ✨','That button is shy 🫣'];
+function dodgeNo(){
+  var r=noBtn.getBoundingClientRect(),pad=18,maxX=Math.max(pad,innerWidth-r.width-pad),maxY=Math.max(pad,innerHeight-r.height-pad);
+  var x=pad+Math.random()*(maxX-pad),y=pad+Math.random()*(maxY-pad);
+  noBtn.style.position='fixed';noBtn.style.left=x+'px';noBtn.style.top=y+'px';noBtn.style.zIndex='8';
+  tease.textContent=quips[Math.floor(Math.random()*quips.length)];
+}
+noBtn.addEventListener('pointerenter',dodgeNo);noBtn.addEventListener('pointerdown',function(e){e.preventDefault();dodgeNo();});noBtn.addEventListener('click',function(e){e.preventDefault();dodgeNo();});
 var cv=document.getElementById('c'),ctx=cv.getContext('2d'),hint=document.getElementById('hint');
 var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 var FAM='Georgia,"Noto Serif","Noto Sans","Segoe UI",sans-serif',FS=5.5,DIST=900;
