@@ -23,18 +23,18 @@
   color-scheme:dark;
   --bg:#12060d;--bg2:#3b1120;--ink:#ffe6ee;--muted:#d3a3b4;--dk:1;
 }
-html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+html{height:100%;overscroll-behavior:none;scroll-padding-top:env(safe-area-inset-top,0px)}
 body{
   margin:0;height:100%;overflow:hidden;color:var(--ink);
   background:radial-gradient(ellipse at 50% 34%,var(--bg2),var(--bg) 72%);
   font-family:Georgia,'Noto Serif',serif;
 }
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #c:active{cursor:grabbing}
 .hint{
   position:fixed;top:0;left:0;right:0;z-index:2;text-align:center;pointer-events:none;
   padding:calc(env(safe-area-inset-top,0px) + 16px) 24px 0;
-  color:var(--muted);font-size:1rem;line-height:1.4;transition:opacity 1.2s;
+  color:var(--muted);font-size:clamp(.82rem,3.6vw,1rem);line-height:1.4;transition:opacity 1.2s;
 }
 .hint.gone{opacity:0}
 </style>
@@ -56,12 +56,21 @@ var C={dk:1},W=0,H=0,dpr=1,ub=1,z=1,ox=0,oy=0,moved=false;
 function readTheme(){C.dk=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dk'))||0;}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readTheme);readTheme();
 function fit(){ub=Math.min(W/260,H/470);z=1;ox=W/2;oy=H/2-100*ub;}
-function resize(){
-  dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+var q=1,fe=.016,lq=0,pw=0,ph=0;
+function size(){
+  dpr=Math.min(window.devicePixelRatio||1,2)*q;
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-  if(!moved)fit();else ub=Math.min(W/260,H/470);
 }
-addEventListener('resize',resize);resize();
+function resize(){
+  W=innerWidth;H=innerHeight;size();
+  var flip=pw&&((W>H)!==(pw>ph));
+  if(!moved||flip||!pw){fit();moved=false;}
+  else{ox+=(W-pw)/2;oy+=(H-ph)/2;ub=Math.min(W/260,H/470);}
+  pw=W;ph=H;
+}
+addEventListener('resize',resize);
+addEventListener('orientationchange',function(){setTimeout(resize,250);});
+resize();
 
 /* ---------- text measuring ---------- */
 var wc={};
@@ -206,6 +215,8 @@ function drawHearts(t){
 var last=0,idle=0;
 function frame(ms){
   var dt=Math.min(.05,(ms-last)/1000||0);last=ms;
+  fe=fe*.97+dt*.03;
+  if(fe>.04&&q>.6&&ms-lq>2500){q=Math.max(.6,q-.2);lq=ms;fe=.016;size();}
   var t=reduce?0:ms/1000;
   if(!ptr.size){
     yaw+=yv*dt;yv*=Math.exp(-dt*3);
@@ -228,7 +239,8 @@ function zoomAt(px,py,f){
   ox=px-(px-ox)*f;oy=py-(py-oy)*f;z=z2;
 }
 var ptr=new Map();
-cv.addEventListener('pointerdown',function(e){cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);yv=0;quiet();});
+var tdx=0,tdy=0,tdt=0,lastTap=0;
+cv.addEventListener('pointerdown',function(e){cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);yv=0;tdx=e.clientX;tdy=e.clientY;tdt=performance.now();quiet();});
 cv.addEventListener('pointermove',function(e){
   if(!ptr.has(e.pointerId))return;
   var o=ptr.get(e.pointerId);idle=0;
@@ -244,9 +256,17 @@ cv.addEventListener('pointermove',function(e){
   }
   ptr.set(e.pointerId,[e.clientX,e.clientY]);
 });
-['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(e){ptr.delete(e.pointerId);});});
+['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(e){
+  var was=ptr.has(e.pointerId);ptr.delete(e.pointerId);
+  if(n==='pointerup'&&was&&ptr.size===0&&Math.hypot(e.clientX-tdx,e.clientY-tdy)<10&&performance.now()-tdt<300){
+    var now=performance.now();
+    if(now-lastTap<350){reset();lastTap=0;}else lastTap=now;
+  }
+});});
 cv.addEventListener('wheel',function(e){e.preventDefault();quiet();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.0018));},{passive:false});
-cv.addEventListener('dblclick',function(){moved=false;fit();pit=.5;});
+function reset(){moved=false;fit();pit=.5;}
+cv.addEventListener('dblclick',reset);
+if(matchMedia('(pointer: coarse)').matches)hint.textContent='Drag to turn the rose. Pinch to zoom in, double-tap to reset.';
 })();
 </script>
 </body>
